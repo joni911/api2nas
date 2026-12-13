@@ -53,7 +53,18 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
+
+            // Root/prefix di dalam bucket. Kosong = tepat di root bucket.
+            'root' => env('AWS_ROOT', ''),
+
+            // default_acl memastikan object yang diunggah punya ACL yang
+            // sesuai dengan visibility-nya (fitur S3 Backup).
+            'visibility' => env('S3_VISIBILITY', 'public'),
+
+            // throw = true: kegagalan jaringan/kredensial melempar exception
+            // yang bisa ditangkap dan dicatat ke kolom s3_error, bukan
+            // diam-diam mengembalikan false.
+            'throw' => true,
         ],
 
     ],

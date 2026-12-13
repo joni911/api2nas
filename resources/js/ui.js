@@ -148,18 +148,41 @@ const AppUI = (() => {
     }
 
     function initTableFilter() {
-        $$('[data-table-filter]').forEach((sel) => {
-            const tbody = $(sel.dataset.tableFilter);
+        const selects = $$('[data-table-filter]');
+        if (!selects.length) return;
+
+        // Kelompokkan per tabel: filter bisa lebih dari satu (mis. API key + status S3).
+        const groups = new Map();
+        selects.forEach((sel) => {
+            const key = sel.dataset.tableFilter;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(sel);
+        });
+
+        groups.forEach((sels, selector) => {
+            const tbody = $(selector);
             if (!tbody) return;
-            sel.addEventListener('change', () => {
-                const val = sel.value;
+
+            const apply = () => {
+                // Hanya pertimbangkan filter yang punya nilai (AND antar filter).
+                const active = sels
+                    .map((s) => ({ attr: s.dataset.filterAttr || 'filterValue', value: s.value }))
+                    .filter((f) => f.value !== '');
+
                 $$('tr', tbody).forEach((row) => {
                     if (row.dataset.emptyRow) return;
-                    if (val) {
-                        row.hidden = row.dataset.filterValue !== val;
-                    }
+                    row.hidden = active.some((f) => (row.dataset[f.attr] ?? '') !== f.value);
                 });
-            });
+
+                // Tampilkan pesan kosong bila semua baris tersembunyi.
+                const empty = $('[data-search-empty]');
+                if (empty) {
+                    const visible = $$('tr', tbody).some((r) => !r.hidden && !r.dataset.emptyRow);
+                    empty.hidden = visible || !active.length;
+                }
+            };
+
+            sels.forEach((s) => s.addEventListener('change', apply));
         });
     }
 
@@ -299,6 +322,83 @@ const AppUI = (() => {
         });
     }
 
+    /**
+     * Pratinjau backup S3 (dry-run): menanyakan ke server berapa file yang
+     * akan diproses, tanpa menulis apa pun ke S3.
+     */
+    function initBackupPreview() {
+        const form = $('[data-backup-form]');
+        if (!form) return;
+        const btn = $('[data-preview-url]', form);
+        if (!btn) return;
+
+        const box = $('[data-preview-box]', form);
+        const text = $('[data-preview-text]', form);
+        const csrf = $('input[name="_token"]', form)?.value;
+
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            const label = btn.textContent;
+            btn.textContent = 'Menghitung…';
+
+            try {
+                const body = new FormData();
+                body.append('api_key_id', $('#api_key_id', form)?.value ?? '');
+                body.append('filter', $('#filter', form)?.value ?? 'not_backed_up');
+
+                const res = await fetch(btn.dataset.previewUrl, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrf,
+                        Accept: 'application/json',
+                    },
+                    body,
+                });
+
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+
+                if (box && text) {
+                    box.hidden = false;
+                    text.textContent =
+                        data.available === 0
+                            ? 'Tidak ada file yang cocok dengan pilihan ini.'
+                            : `${data.available.toLocaleString('id-ID')} file cocok · akan diproses ${data.will_process}` +
+                              (data.remaining_after > 0
+                                  ? ` · sisa ${data.remaining_after.toLocaleString('id-ID')} untuk batch berikutnya`
+                                  : '');
+                }
+            } catch (err) {
+                toast('Gagal menghitung pratinjau: ' + err.message, 'danger');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = label;
+            }
+        });
+    }
+
+    /**
+     * Bila gambar gagal dimuat (mis. file lokal hilang), coba URL cadangan.
+     * Dipakai daftar Data Upload agar thumbnail tetap tampil dari S3.
+     */
+    function initImageFallback() {
+        $$('img[data-img-fallback]').forEach((img) => {
+            img.addEventListener(
+                'error',
+                () => {
+                    const alt = img.dataset.imgFallback;
+                    if (!alt || img.dataset.fallbackTried === '1') {
+                        img.style.display = 'none';
+                        return;
+                    }
+                    img.dataset.fallbackTried = '1';
+                    img.src = alt;
+                },
+                { once: false }
+            );
+        });
+    }
+
     function boot() {
         initNav();
         initTheme();
@@ -312,6 +412,8 @@ const AppUI = (() => {
         initConfirm();
         initPasswordToggle();
         initFormLoading();
+        initBackupPreview();
+        initImageFallback();
         initCounters();
         initReveal();
     }

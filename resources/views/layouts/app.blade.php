@@ -26,6 +26,7 @@
         ['route' => 'home', 'label' => 'Home', 'match' => 'home', 'icon' => '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>'],
         ['route' => 'api-management.index', 'label' => 'API Keys', 'match' => 'api-management.*', 'icon' => '<circle cx="8" cy="15" r="4"/><path d="m10.85 12.15 7.4-7.4"/><path d="M18 5.5 21 8.5"/>'],
         ['route' => 'data-api.index', 'label' => 'Data Upload', 'match' => 'data-api.*', 'icon' => '<path d="M4 7h6l2 2h8v9a2 2 0 0 1-2 2H4z"/>'],
+        ['route' => 's3-backup.index', 'label' => 'Backup S3', 'match' => 's3-backup.*', 'icon' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/>'],
         ['route' => 'user-management.index', 'label' => 'Users', 'match' => 'user-management.*', 'icon' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'],
     ];
 @endphp
@@ -117,6 +118,10 @@
             <a href="{{ route('api-management.index') }}" class="win-navitem {{ request()->routeIs('api-management.*') ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.85 12.15 7.4-7.4"/><path d="M18 5.5 21 8.5"/></svg>
                 API Keys
+            </a>
+            <a href="{{ route('s3-backup.index') }}" class="win-navitem {{ request()->routeIs('s3-backup.*') ? 'active' : '' }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/></svg>
+                Backup S3
             </a>
             <a href="{{ route('user-management.index') }}" class="win-navitem {{ request()->routeIs('user-management.*') ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>

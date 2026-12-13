@@ -16,3 +16,6 @@ yarn-error.log
 /.idea
 /.vscode
 /.phpunit.result.cache
+
+# Kredensial S3 (jangan di-commit)
+s3 biznet.txt

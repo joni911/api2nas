@@ -89,8 +89,44 @@ class ApiManagementController extends Controller
     public function destroy($id)
     {
         $apiKey = ApiKey::where('user_id', Auth::id())->findOrFail($id);
+
+        // Hapus file fisik sebelum record dihapus, agar tidak menjadi orphan.
+        // (FK cascade menghapus baris api_data, tapi TIDAK menghapus file.)
+        $apiData = $apiKey->apiData()->get();
+        $sourceDisk = config('s3_backup.source_disk', 'public');
+        $s3Disk = config('s3_backup.disk', 's3');
+        $service = app(\App\Services\S3BackupService::class);
+
+        foreach ($apiData as $data) {
+            if (blank($data->file_path)) {
+                continue;
+            }
+
+            try {
+                \Storage::disk($sourceDisk)->delete($data->file_path);
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal hapus file lokal saat hapus API key', [
+                    'api_data_id' => $data->id, 'error' => $e->getMessage(),
+                ]);
+            }
+
+            if (config('s3_backup.enabled') && $data->url_s3) {
+                try {
+                    \Storage::disk($s3Disk)->delete($service->buildKey($data->file_path));
+                } catch (\Throwable $e) {
+                    \Log::warning('Gagal hapus file S3 saat hapus API key', [
+                        'api_data_id' => $data->id, 'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+        }
+
+        $count = $apiData->count();
         $apiKey->delete();
 
-        return redirect()->route('api-management.index')->with('success', 'API Key deleted successfully');
+        return redirect()->route('api-management.index')->with(
+            'success',
+            "API Key dihapus" . ($count > 0 ? " beserta {$count} file terkait." : '.')
+        );
     }
 }

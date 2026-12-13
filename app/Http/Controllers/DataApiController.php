@@ -87,9 +87,23 @@ class DataApiController extends Controller
             $query->where('user_id', Auth::id());
         })->findOrFail($id);
 
-        // Hapus file dari storage jika ada
+        // Hapus file dari KEDUA lokasi (lokal + S3).
+        // Kegagalan di salah satu lokasi dicatat, tapi record tetap dihapus.
         if ($apiData->file_path) {
-            \Storage::disk('public')->delete($apiData->file_path);
+            try {
+                \Storage::disk(config('s3_backup.source_disk', 'public'))->delete($apiData->file_path);
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal hapus file lokal', ['id' => $apiData->id, 'error' => $e->getMessage()]);
+            }
+
+            if (config('s3_backup.enabled') && $apiData->url_s3) {
+                try {
+                    $key = app(\App\Services\S3BackupService::class)->buildKey($apiData->file_path);
+                    \Storage::disk(config('s3_backup.disk'))->delete($key);
+                } catch (\Throwable $e) {
+                    \Log::warning('Gagal hapus file S3', ['id' => $apiData->id, 'error' => $e->getMessage()]);
+                }
+            }
         }
 
         $apiData->delete();
